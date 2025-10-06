@@ -4,6 +4,7 @@ import {
   Image,
   ScrollView,
   Text,
+  useToast,
   VStack,
 } from "@gluestack-ui/themed";
 import { yupResolver } from "@hookform/resolvers/yup";
@@ -12,8 +13,12 @@ import BackgroundImg from "@src/assets/background.png";
 import Logo from "@src/assets/logo.svg";
 import Button from "@src/components/Button";
 import Input from "@src/components/Input";
+import ToastMessage from "@src/components/ToastMessage";
+import { useAuth } from "@src/context/AuthContext";
 import { AuthNavigationRoutesProps } from "@src/routes/auth.routes";
-import React from "react";
+import api from "@src/services/api";
+import { AppError } from "@src/utils/AppError";
+import React, { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import * as yup from "yup";
 
@@ -40,7 +45,11 @@ const formSchema = yup.object({
 type FormDataProps = yup.InferType<typeof formSchema>;
 
 const SignUp: React.FC = () => {
+  const { signIn } = useAuth();
+  const [isLoading, setIsLoading] = useState(false);
   const navigator = useNavigation<AuthNavigationRoutesProps>();
+  const toast = useToast();
+
   const {
     control,
     handleSubmit,
@@ -53,8 +62,37 @@ const SignUp: React.FC = () => {
     navigator.goBack();
   }
 
-  function handleCreateUser(data: FormDataProps) {
-    console.log(data);
+  async function handleCreateUser({ name, email, password }: FormDataProps) {
+    try {
+      setIsLoading(true);
+      await api.post("/auth/create", {
+        name,
+        email,
+        password,
+      });
+      await signIn(email, password);
+    } catch (error) {
+      setIsLoading(false);
+      const isAppError = error instanceof AppError;
+
+      toast.show({
+        placement: "top",
+        render: ({ id }) => (
+          <ToastMessage
+            id={id}
+            action="error"
+            title={
+              isAppError
+                ? error.message
+                : "Não foi possível criar a conta, tente novamente mais tarde"
+            }
+            onClose={() => toast.close(id)}
+          />
+        ),
+      });
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -141,6 +179,8 @@ const SignUp: React.FC = () => {
             <Button
               title="Criar e acessar"
               onPress={handleSubmit(handleCreateUser)}
+              disabled={isLoading}
+              isLoading={isLoading}
             />
           </Center>
 

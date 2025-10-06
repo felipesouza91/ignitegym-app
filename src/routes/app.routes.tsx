@@ -16,7 +16,9 @@ import { gluestackUIConfig } from "../../config/gluestack-ui.config";
 type AppRoutesProps = {
   Home: undefined;
   History: undefined;
-  Exercise: undefined;
+  Exercise: {
+    id: string;
+  };
   Profile: undefined;
 };
 
@@ -43,7 +45,6 @@ const AppRouter: React.FC = () => {
           paddingTop: tokens.space[6],
         },
       }}
-
     >
       <Screen
         component={Home}

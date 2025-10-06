@@ -1,8 +1,12 @@
 import { Heading, HStack, Text, VStack } from "@gluestack-ui/themed";
+import { HistoryDTO } from "@src/dtos/HistoryDTO";
 import React from "react";
 
+type HistoryCardProps = {
+  data: HistoryDTO;
+};
 
-const HistoryCard: React.FC = () => {
+const HistoryCard: React.FC<HistoryCardProps> = ({ data }) => {
   return (
     <HStack
       w="$full"
@@ -21,14 +25,18 @@ const HistoryCard: React.FC = () => {
           textTransform="capitalize"
           numberOfLines={1}
         >
-          Costas
+          {data.group}
         </Heading>
         <Text color="$gray100" fontSize="$lg" numberOfLines={1}>
-          Puxada Frontal
+          {data.name}
         </Text>
       </VStack>
       <Text color="$gray300" fontSize="$md">
-        08:56
+        {Intl.DateTimeFormat("pt-BR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          timeZone: "UTC",
+        }).format(new Date(data.createdAt))}
       </Text>
     </HStack>
   );

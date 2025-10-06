@@ -4,18 +4,50 @@ import {
   Image,
   ScrollView,
   Text,
+  useToast,
   VStack,
 } from "@gluestack-ui/themed";
+import { yupResolver } from "@hookform/resolvers/yup";
 import { useNavigation } from "@react-navigation/native";
 import BackgroundImg from "@src/assets/background.png";
 import Logo from "@src/assets/logo.svg";
 import Button from "@src/components/Button";
 import Input from "@src/components/Input";
+import { useAuth } from "@src/context/AuthContext";
 import { AuthNavigationRoutesProps } from "@src/routes/auth.routes";
-import React from "react";
+import React, { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import * as yup from "yup";
+
+const formSchema = yup.object({
+  email: yup.string().required(),
+  password: yup.string().required(),
+});
+
+type FormDataProps = yup.InferType<typeof formSchema>;
 
 const SignIn: React.FC = () => {
+  const [isLoading, setIsLoading] = useState(false);
+  const { signIn } = useAuth();
+  const toast = useToast();
   const navigator = useNavigation<AuthNavigationRoutesProps>();
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<FormDataProps>({
+    resolver: yupResolver(formSchema),
+  });
+
+  async function handleSignIn({ email, password }: FormDataProps) {
+    try {
+      setIsLoading(true);
+
+      await signIn(email, password);
+    } catch (error) {
+      setIsLoading(false);
+    }
+  }
 
   function handleNewAccount() {
     navigator.navigate("signup");
@@ -46,9 +78,38 @@ const SignIn: React.FC = () => {
 
           <Center gap="$2">
             <Heading color="$gray100">Acesse a conta</Heading>
-            <Input placeholder="Email" keyboardType="email-address" />
-            <Input placeholder="Senha" secureTextEntry />
-            <Button title="Acessar" />
+            <Controller
+              control={control}
+              name="email"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  placeholder="Email"
+                  value={value}
+                  onChangeText={onChange}
+                  errorMessage={errors.email?.message}
+                  keyboardType="email-address"
+                />
+              )}
+            />
+            <Controller
+              control={control}
+              name="password"
+              render={({ field: { value, onChange } }) => (
+                <Input
+                  placeholder="Senha"
+                  value={value}
+                  onChangeText={onChange}
+                  errorMessage={errors.password?.message}
+                  secureTextEntry
+                />
+              )}
+            />
+            <Button
+              title="Acessar"
+              onPress={handleSubmit(handleSignIn)}
+              disabled={isLoading}
+              isLoading={isLoading}
+            />
           </Center>
           <Center flex={1} justifyContent="flex-end" mt="$4">
             <Text color="$gray100" fontSize="$sm" mb="$3" fontFamily="$body">

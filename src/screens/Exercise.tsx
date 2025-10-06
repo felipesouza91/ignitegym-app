@@ -6,23 +6,111 @@ import {
   Image,
   ScrollView,
   Text,
+  useToast,
   VStack,
 } from "@gluestack-ui/themed";
-import { useNavigation, useRoute } from "@react-navigation/native";
+import {
+  useFocusEffect,
+  useNavigation,
+  useRoute,
+} from "@react-navigation/native";
 import BodyIcon from "@src/assets/body.svg";
 import RepetitionIcon from "@src/assets/repetitions.svg";
 import SeriesIcon from "@src/assets/series.svg";
 import Button from "@src/components/Button";
+import Loading from "@src/components/Loading";
+import ToastMessage from "@src/components/ToastMessage";
+import { ExerciseDTO } from "@src/dtos/ExerciseDTO";
 import { AppNavigationRoutesProps } from "@src/routes/app.routes";
+import api from "@src/services/api";
+import { AppError } from "@src/utils/AppError";
 import { ArrowLeft } from "lucide-react-native";
-import React from "react";
+import React, { useCallback, useState } from "react";
 import { TouchableOpacity } from "react-native";
+
+type RouterParams = {
+  id: string;
+};
 
 const Exercise: React.FC = () => {
   const navigation = useNavigation<AppNavigationRoutesProps>();
   const { params } = useRoute();
+  const toast = useToast();
+  const [exercise, setExercise] = useState<ExerciseDTO>();
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaveLoading, setIsSaveLoading] = useState(false);
   function handleGoBack() {
     navigation.goBack();
+  }
+
+  async function loadData() {
+    try {
+      setIsLoading(true);
+      const { id } = params as RouterParams;
+      const response = await api.get(`/exercises/${id}`);
+      setExercise(response.data);
+    } catch (error) {
+      const isAppError = error instanceof AppError;
+      toast.show({
+        placement: "top",
+        render: ({ id }) => (
+          <ToastMessage
+            id={id}
+            action="error"
+            title={isAppError ? error.message : "Erro ao realizar a requisicao"}
+            onClose={() => toast.close(id)}
+          />
+        ),
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleRegisterHistory() {
+    try {
+      setIsSaveLoading(true);
+      await api.post(`/histories`, {
+        exerciseId: exercise?.id,
+      });
+      toast.show({
+        placement: "top",
+        render: ({ id }) => (
+          <ToastMessage
+            id={id}
+            action="success"
+            title="Exercicio registrado com sucesso"
+            onClose={() => toast.close(id)}
+          />
+        ),
+      });
+      navigation.navigate("History");
+    } catch (error) {
+      const isAppError = error instanceof AppError;
+      toast.show({
+        placement: "top",
+        render: ({ id }) => (
+          <ToastMessage
+            id={id}
+            action="error"
+            title={isAppError ? error.message : "Erro ao realizar a requisicao"}
+            onClose={() => toast.close(id)}
+          />
+        ),
+      });
+    } finally {
+      setIsSaveLoading(false);
+    }
+  }
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [params]),
+  );
+
+  if (isLoading || !exercise) {
+    return <Loading />;
   }
 
   return (
@@ -43,12 +131,12 @@ const Exercise: React.FC = () => {
             fontSize="$lg"
             flexShrink={1}
           >
-            Remada
+            {exercise.name}
           </Heading>
           <HStack alignItems="center" gap="$2">
             <BodyIcon />
             <Text color="$gray200" ml="$1" textTransform="capitalize">
-              Costas
+              {exercise.group}
             </Text>
           </HStack>
         </HStack>
@@ -59,15 +147,17 @@ const Exercise: React.FC = () => {
         contentContainerStyle={{ paddingBottom: 62 }}
       >
         <VStack p="$8">
-          <Image
-            source="https://i.pinimg.com/originals/f5/4c/a8/f54ca8ce21eb05de3599312300b75e93.jpg"
-            alt="imagem exercicio"
-            mb="$3"
-            resizeMode="cover"
-            rounded="$lg"
-            w="$full"
-            h="$80"
-          />
+          <Box rounded="$lg" mb={3} overflow="hidden">
+            <Image
+              source={`${api.defaults.baseURL}/exercises/thumb/${exercise.demo}`}
+              alt="imagem exercicio"
+              mb="$3"
+              resizeMode="cover"
+              rounded="$lg"
+              w="$full"
+              h="$80"
+            />
+          </Box>
           <Box bg="$gray600" rounded="$md" pb="$4" px="$4">
             <HStack
               alignContent="center"
@@ -78,18 +168,23 @@ const Exercise: React.FC = () => {
               <HStack>
                 <SeriesIcon />
                 <Text color="$gray200" ml="$2">
-                  3 series
+                  {exercise.series} series
                 </Text>
               </HStack>
               <HStack>
                 <RepetitionIcon />
                 <Text color="$gray200" ml="$2">
-                  12 repeticoes
+                  {exercise.repetitions} repeticoes
                 </Text>
               </HStack>
             </HStack>
 
-            <Button title="Marcar como realizado" />
+            <Button
+              title="Marcar como realizado"
+              onPress={handleRegisterHistory}
+              disabled={isSaveLoading}
+              isLoading={isSaveLoading}
+            />
           </Box>
         </VStack>
       </ScrollView>
